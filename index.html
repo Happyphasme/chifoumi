@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chifoumi — 2 Joueurs</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #f5f4f0;
+      --surface: #ffffff;
+      --surface2: #f0efe9;
+      --border: rgba(0,0,0,0.12);
+      --border-strong: rgba(0,0,0,0.25);
+      --text: #1a1a18;
+      --text-muted: #6b6a65;
+      --accent: #2a5cff;
+      --accent-bg: #eef1ff;
+      --success: #1a7a4a;
+      --success-bg: #e6f5ed;
+      --danger: #c0392b;
+      --danger-bg: #fdecea;
+      --radius: 12px;
+      --radius-sm: 8px;
+    }
+
+    body {
+      font-family: 'Georgia', serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 2rem 1rem 4rem;
+    }
+
+    .game {
+      width: 100%;
+      max-width: 520px;
+    }
+
+    h1 {
+      font-size: 2rem;
+      font-weight: normal;
+      letter-spacing: -0.02em;
+      text-align: center;
+      margin-bottom: 0.25rem;
+    }
+
+    .subtitle {
+      text-align: center;
+      font-size: 0.875rem;
+      color: var(--text-muted);
+      font-family: monospace;
+      margin-bottom: 2rem;
+    }
+
+    .scoreboard {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 1.5rem;
+    }
+
+    .player-score {
+      flex: 1;
+      background: var(--surface);
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1rem 1.25rem;
+      text-align: center;
+      transition: border-color 0.2s, border-width 0.2s;
+    }
+
+    .player-score.active {
+      border: 2px solid var(--accent);
+      background: var(--accent-bg);
+    }
+
+    .player-name {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      font-family: monospace;
+      margin-bottom: 4px;
+    }
+
+    .player-score-num {
+      font-size: 2.5rem;
+      font-weight: normal;
+      line-height: 1;
+    }
+
+    .vs-badge {
+      font-size: 1rem;
+      color: var(--text-muted);
+      font-family: monospace;
+    }
+
+    .round-info {
+      text-align: center;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      font-family: monospace;
+      margin-bottom: 1.5rem;
+    }
+
+    .phase-label {
+      text-align: center;
+      font-size: 1.1rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .choices-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 1rem;
+    }
+
+    .choice-btn {
+      background: var(--surface);
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.5rem 0.5rem 1.25rem;
+      cursor: pointer;
+      text-align: center;
+      transition: background 0.15s, transform 0.1s, border 0.15s;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .choice-btn:hover:not(:disabled) {
+      background: var(--surface2);
+      border-color: var(--border-strong);
+    }
+
+    .choice-btn:active:not(:disabled) { transform: scale(0.97); }
+
+    .choice-btn.selected {
+      border: 2px solid var(--accent);
+      background: var(--accent-bg);
+    }
+
+    .choice-btn.used {
+      opacity: 0.3;
+      cursor: not-allowed;
+    }
+
+    .choice-btn:disabled { cursor: not-allowed; }
+
+    .choice-emoji { font-size: 2.5rem; line-height: 1; }
+
+    .choice-label {
+      font-size: 0.875rem;
+      font-family: monospace;
+      color: var(--text-muted);
+    }
+
+    .confirm-btn, .handoff-btn, .restart-btn, .next-btn {
+      display: block;
+      width: 100%;
+      padding: 0.875rem;
+      background: var(--surface);
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-size: 0.95rem;
+      font-family: 'Georgia', serif;
+      color: var(--text);
+      cursor: pointer;
+      transition: background 0.15s, transform 0.1s;
+      margin-bottom: 1rem;
+    }
+
+    .confirm-btn:hover:not(:disabled),
+    .handoff-btn:hover,
+    .restart-btn:hover,
+    .next-btn:hover:not(:disabled) {
+      background: var(--surface2);
+    }
+
+    .confirm-btn:active:not(:disabled),
+    .handoff-btn:active,
+    .restart-btn:active,
+    .next-btn:active:not(:disabled) { transform: scale(0.99); }
+
+    .confirm-btn:disabled, .next-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+    .screen { display: none; }
+    .screen.visible { display: block; }
+
+    .handoff-screen {
+      text-align: center;
+      padding: 3rem 1rem;
+    }
+
+    .handoff-big { font-size: 3rem; margin-bottom: 1rem; }
+
+    .handoff-title {
+      font-size: 1.25rem;
+      margin-bottom: 0.5rem;
+    }
+
+    .handoff-sub {
+      font-size: 0.875rem;
+      color: var(--text-muted);
+      font-family: monospace;
+      margin-bottom: 2rem;
+    }
+
+    .result-panel {
+      background: var(--surface);
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .result-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 1rem;
+    }
+
+    .result-player { flex: 1; text-align: center; }
+
+    .result-choice-emoji { font-size: 3rem; line-height: 1; margin-bottom: 6px; }
+
+    .result-choice-name {
+      font-size: 0.8rem;
+      font-family: monospace;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .result-badge {
+      display: inline-block;
+      font-size: 0.7rem;
+      font-family: monospace;
+      padding: 3px 10px;
+      border-radius: 99px;
+    }
+
+    .badge-win { background: var(--success-bg); color: var(--success); }
+    .badge-lose { background: var(--danger-bg); color: var(--danger); }
+    .badge-draw { background: var(--surface2); color: var(--text-muted); border: 0.5px solid var(--border); }
+
+    .result-vs { font-size: 1.5rem; color: var(--text-muted); }
+
+    .result-headline {
+      text-align: center;
+      font-size: 1rem;
+      padding-top: 1rem;
+      border-top: 0.5px solid var(--border);
+    }
+
+    .history { margin-bottom: 1.25rem; }
+
+    .history-title {
+      font-size: 0.75rem;
+      font-family: monospace;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+
+    .history-rows { display: flex; flex-direction: column; gap: 6px; }
+
+    .history-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.8rem;
+      font-family: monospace;
+      padding: 6px 12px;
+      background: var(--surface);
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius-sm);
+    }
+
+    .h-round { color: var(--text-muted); width: 70px; }
+    .h-choices { flex: 1; text-align: center; }
+    .h-result { width: 80px; text-align: right; font-weight: bold; }
+    .h-result.p1win { color: var(--success); }
+    .h-result.p2win { color: var(--accent); }
+    .h-result.draw { color: var(--text-muted); }
+
+    .final-screen { text-align: center; padding: 3rem 1rem 2rem; }
+    .final-trophy { font-size: 4rem; margin-bottom: 1rem; }
+    .final-title { font-size: 1.75rem; font-weight: normal; margin-bottom: 0.5rem; }
+    .final-sub { font-size: 1rem; font-family: monospace; color: var(--text-muted); margin-bottom: 2rem; }
+  </style>
+</head>
+<body>
+<main class="game">
+  <h1>Chifoumi</h1>
+  <p class="subtitle">2 joueurs · 3 manches · 1 arme par type</p>
+
+  <div class="scoreboard">
+    <div class="player-score active" id="score-p1">
+      <div class="player-name">Joueur 1</div>
+      <div class="player-score-num" id="num-p1">0</div>
+    </div>
+    <div class="vs-badge">vs</div>
+    <div class="player-score" id="score-p2">
+      <div class="player-name">Joueur 2</div>
+      <div class="player-score-num" id="num-p2">0</div>
+    </div>
+  </div>
+
+  <div class="round-info" id="round-info">Manche 1 sur 3</div>
+
+  <!-- Screen: Pick -->
+  <div id="screen-pick" class="screen visible">
+    <div class="phase-label" id="phase-label">Joueur 1 — Choisis ton arme</div>
+    <div class="choices-grid">
+      <button class="choice-btn" data-choice="pierre" onclick="pick(this)">
+        <span class="choice-emoji">🪨</span>
+        <span class="choice-label">Pierre</span>
+      </button>
+      <button class="choice-btn" data-choice="feuille" onclick="pick(this)">
+        <span class="choice-emoji">📄</span>
+        <span class="choice-label">Feuille</span>
+      </button>
+      <button class="choice-btn" data-choice="ciseaux" onclick="pick(this)">
+        <span class="choice-emoji">✂️</span>
+        <span class="choice-label">Ciseaux</span>
+      </button>
+    </div>
+    <button class="confirm-btn" id="confirm-btn" onclick="confirmChoice()" disabled>Confirmer →</button>
+  </div>
+
+  <!-- Screen: Handoff -->
+  <div id="screen-handoff" class="screen">
+    <div class="handoff-screen">
+      <div class="handoff-big">🙈</div>
+      <div class="handoff-title" id="handoff-title">Passez à Joueur 2</div>
+      <div class="handoff-sub" id="handoff-sub">Joueur 1 a fait son choix. Joueur 2, ne regardez pas encore !</div>
+      <button class="handoff-btn" onclick="startP2()">Prêt →</button>
+    </div>
+  </div>
+
+  <!-- Screen: Result -->
+  <div id="screen-result" class="screen">
+    <div class="result-panel">
+      <div class="result-row">
+        <div class="result-player">
+          <div class="result-choice-emoji" id="r-emoji-p1"></div>
+          <div class="result-choice-name" id="r-name-p1"></div>
+          <span class="result-badge" id="r-badge-p1"></span>
+        </div>
+        <div class="result-vs">⚔️</div>
+        <div class="result-player">
+          <div class="result-choice-emoji" id="r-emoji-p2"></div>
+          <div class="result-choice-name" id="r-name-p2"></div>
+          <span class="result-badge" id="r-badge-p2"></span>
+        </div>
+      </div>
+      <div class="result-headline" id="result-headline"></div>
+    </div>
+
+    <div class="history" id="history-container" style="display:none">
+      <div class="history-title">Historique</div>
+      <div class="history-rows" id="history-rows"></div>
+    </div>
+
+    <button class="next-btn" id="next-btn" onclick="nextRound()">Manche suivante →</button>
+  </div>
+
+  <!-- Screen: Final -->
+  <div id="screen-final" class="screen">
+    <div class="final-screen">
+      <div class="final-trophy" id="final-trophy">🏆</div>
+      <div class="final-title" id="final-title"></div>
+      <div class="final-sub" id="final-sub"></div>
+      <button class="restart-btn" onclick="restart()">Rejouer</button>
+    </div>
+  </div>
+</main>
+
+<script>
+  const EMOJIS = { pierre: '🪨', feuille: '📄', ciseaux: '✂️' };
+  const LABELS = { pierre: 'Pierre', feuille: 'Feuille', ciseaux: 'Ciseaux' };
+  const WINS = { pierre: 'ciseaux', feuille: 'pierre', ciseaux: 'feuille' };
+
+  let round = 1, scores = [0, 0], usedP1 = [], usedP2 = [];
+  let currentPick = null, pickP1 = null, pickPhase = 1;
+
+  function showScreen(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('visible'));
+    document.getElementById(id).classList.add('visible');
+  }
+
+  function updateScoreboard() {
+    document.getElementById('num-p1').textContent = scores[0];
+    document.getElementById('num-p2').textContent = scores[1];
+    document.getElementById('round-info').textContent =
+      round <= 3 ? `Manche ${round} sur 3` : 'Fin de partie';
+    document.getElementById('score-p1').classList.toggle('active', pickPhase === 1);
+    document.getElementById('score-p2').classList.toggle('active', pickPhase === 2);
+  }
+
+  function renderChoices(usedList) {
+    document.querySelectorAll('.choice-btn').forEach(btn => {
+      btn.classList.remove('selected', 'used');
+      btn.disabled = false;
+      if (usedList.includes(btn.dataset.choice)) {
+        btn.classList.add('used');
+        btn.disabled = true;
+      }
+    });
+    currentPick = null;
+    document.getElementById('confirm-btn').disabled = true;
+  }
+
+  function pick(btn) {
+    if (btn.disabled) return;
+    document.querySelectorAll('.choice-btn').forEach(b => b.classList.remove('selected'));
+    btn.classList.add('selected');
+    currentPick = btn.dataset.choice;
+    document.getElementById('confirm-btn').disabled = false;
+  }
+
+  function confirmChoice() {
+    if (!currentPick) return;
+    if (pickPhase === 1) {
+      pickP1 = currentPick;
+      showScreen('screen-handoff');
+    } else {
+      const p2 = currentPick;
+      usedP1.push(pickP1);
+      usedP2.push(p2);
+      showResult(pickP1, p2);
+    }
+  }
+
+  function startP2() {
+    pickPhase = 2;
+    document.getElementById('phase-label').textContent = 'Joueur 2 — Choisis ton arme';
+    renderChoices(usedP2);
+    updateScoreboard();
+    showScreen('screen-pick');
+  }
+
+  function resolveRound(p1, p2) {
+    if (p1 === p2) return 'draw';
+    return WINS[p1] === p2 ? 'p1' : 'p2';
+  }
+
+  function showResult(p1, p2) {
+    const winner = resolveRound(p1, p2);
+
+    document.getElementById('r-emoji-p1').textContent = EMOJIS[p1];
+    document.getElementById('r-name-p1').textContent = LABELS[p1];
+    document.getElementById('r-emoji-p2').textContent = EMOJIS[p2];
+    document.getElementById('r-name-p2').textContent = LABELS[p2];
+
+    const b1 = document.getElementById('r-badge-p1');
+    const b2 = document.getElementById('r-badge-p2');
+    const headline = document.getElementById('result-headline');
+
+    b1.className = 'result-badge';
+    b2.className = 'result-badge';
+
+    if (winner === 'draw') {
+      b1.classList.add('badge-draw'); b1.textContent = 'Égalité';
+      b2.classList.add('badge-draw'); b2.textContent = 'Égalité';
+      headline.textContent = '🤝 Égalité !';
+    } else if (winner === 'p1') {
+      b1.classList.add('badge-win'); b1.textContent = 'Victoire';
+      b2.classList.add('badge-lose'); b2.textContent = 'Défaite';
+      headline.textContent = '🎉 Joueur 1 remporte la manche !';
+      scores[0]++;
+    } else {
+      b2.classList.add('badge-win'); b2.textContent = 'Victoire';
+      b1.classList.add('badge-lose'); b1.textContent = 'Défaite';
+      headline.textContent = '🎉 Joueur 2 remporte la manche !';
+      scores[1]++;
+    }
+
+    const hrows = document.getElementById('history-rows');
+    const row = document.createElement('div');
+    row.className = 'history-row';
+    const resultText = winner === 'draw' ? 'Égalité' : (winner === 'p1' ? 'J1 gagne' : 'J2 gagne');
+    const resultClass = winner === 'draw' ? 'draw' : (winner === 'p1' ? 'p1win' : 'p2win');
+    row.innerHTML = `<span class="h-round">Manche ${round}</span><span class="h-choices">${EMOJIS[p1]} vs ${EMOJIS[p2]}</span><span class="h-result ${resultClass}">${resultText}</span>`;
+    hrows.appendChild(row);
+    document.getElementById('history-container').style.display = 'block';
+
+    document.getElementById('next-btn').textContent =
+      round < 3 ? 'Manche suivante →' : 'Voir le résultat final →';
+
+    updateScoreboard();
+    showScreen('screen-result');
+  }
+
+  function nextRound() {
+    if (round >= 3) { showFinal(); return; }
+    round++;
+    pickPhase = 1;
+    document.getElementById('phase-label').textContent = 'Joueur 1 — Choisis ton arme';
+    renderChoices(usedP1);
+    updateScoreboard();
+    showScreen('screen-pick');
+  }
+
+  function showFinal() {
+    document.getElementById('round-info').textContent = 'Fin de partie';
+    const trophy = document.getElementById('final-trophy');
+    const title = document.getElementById('final-title');
+    const sub = document.getElementById('final-sub');
+
+    if (scores[0] > scores[1]) {
+      trophy.textContent = '🏆';
+      title.textContent = 'Joueur 1 gagne !';
+      sub.textContent = `${scores[0]} – ${scores[1]}`;
+    } else if (scores[1] > scores[0]) {
+      trophy.textContent = '🏆';
+      title.textContent = 'Joueur 2 gagne !';
+      sub.textContent = `${scores[1]} – ${scores[0]}`;
+    } else {
+      trophy.textContent = '🤝';
+      title.textContent = 'Égalité parfaite !';
+      sub.textContent = `${scores[0]} – ${scores[1]}`;
+    }
+    showScreen('screen-final');
+  }
+
+  function restart() {
+    round = 1; scores = [0, 0]; usedP1 = []; usedP2 = [];
+    pickP1 = null; pickPhase = 1;
+    document.getElementById('history-rows').innerHTML = '';
+    document.getElementById('history-container').style.display = 'none';
+    document.getElementById('phase-label').textContent = 'Joueur 1 — Choisis ton arme';
+    renderChoices(usedP1);
+    updateScoreboard();
+    showScreen('screen-pick');
+  }
+
+  document.getElementById('confirm-btn').addEventListener('click', confirmChoice);
+</script>
+</body>
+</html>
